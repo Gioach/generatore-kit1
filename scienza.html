@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kit #1 - Simulatore Generatore Eolico</title>
+    <style>
+        body {
+            margin: 0; padding: 20px; background: #0b1021; color: #ffffff;
+            font-family: 'Segoe UI', Arial, sans-serif; text-align: center;
+        }
+        h1 { color: #00ffcc; margin-bottom: 5px; font-size: 24px; }
+        p.sub { color: #94a3b8; margin-top: 0; font-size: 14px; }
+        .box {
+            max-width: 750px; margin: 20px auto; background: #151c36;
+            padding: 20px; border-radius: 15px; border: 1px solid #2a365c;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        canvas {
+            width: 100%; max-width: 700px; height: auto;
+            background: #090d1a; border-radius: 10px; border: 1px solid #1e293b;
+        }
+        .controlli {
+            margin-top: 20px; padding: 15px; background: #1e293b; border-radius: 10px;
+        }
+        input[type=range] {
+            width: 80%; max-width: 400px; accent-color: #00ffcc; cursor: pointer;
+        }
+        .dati {
+            display: flex; justify-content: space-around; margin-top: 15px;
+            font-weight: bold; font-size: 16px;
+        }
+        .dati span { color: #00ffcc; }
+        button {
+            margin-top: 15px; padding: 8px 18px; background: #ff0055; color: white;
+            border: none; border-radius: 6px; font-weight: bold; cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <h1>Kit #01: Il Generatore Eolico</h1>
+    <p class="sub">Muovi il cursore per accendere il vento e osserva come si genera l'elettricità!</p>
+
+    <div class="box">
+        <canvas id="simCanvas" width="700" height="320"></canvas>
+
+        <div class="controlli">
+            <label for="vento"><b>Potenza del Vento (Phon):</b></label><br><br>
+            <input type="range" id="vento" min="0" max="100" value="0">
+            <div class="dati">
+                <div>Vento: <span id="valVento">0%</span></div>
+                <div>Tensione: <span id="valVolt">0.0 V</span></div>
+                <div>Stato LED: <span id="statoLed">Spento</span></div>
+            </div>
+            <button onclick="invertiCavi()">Inverti Polarità Cavi (+/-)</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        const slider = document.getElementById('vento');
+
+        let angoloElica = 0;
+        let offsetElettroni = 0;
+        let polaritaCorretta = true;
+
+        function invertiCavi() {
+            polaritaCorretta = !polaritaCorretta;
+        }
+
+        function disegna() {
+            const vento = parseInt(slider.value);
+            const volt = (vento * 0.032).toFixed(1);
+            const acceso = polaritaCorretta && vento >= 30;
+
+            document.getElementById('valVento').innerText = vento + '%';
+            document.getElementById('valVolt').innerText = volt + ' V';
+            const statoEl = document.getElementById('statoLed');
+            if (acceso) {
+                statoEl.innerText = 'ACCESO!';
+                statoEl.style.color = '#00ffcc';
+            } else if (!polaritaCorretta && vento >= 30) {
+                statoEl.innerText = 'Polarità invertita!';
+                statoEl.style.color = '#ffaa00';
+            } else {
+                statoEl.innerText = 'Spento';
+                statoEl.style.color = '#ff0055';
+            }
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 1. Flusso d'aria (Vento)
+            if (vento > 0) {
+                ctx.strokeStyle = 'rgba(0, 255, 204, ' + (vento / 150) + ')';
+                ctx.lineWidth = 2;
+                for (let i = 0; i < 6; i++) {
+                    let y = 70 + i * 35;
+                    let x = ((Date.now() * (vento / 150) + i * 50) % 140) + 20;
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(x + 40, y);
+                    ctx.stroke();
+                }
+            }
+
+            // 2. Cavi elettrici (Rosso e Nero)
+            const colSopra = polaritaCorretta ? '#ff3355' : '#64748b';
+            const colSotto = polaritaCorretta ? '#64748b' : '#ff3355';
+
+            // Cavo superiore (Anodo)
+            ctx.strokeStyle = colSopra;
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.moveTo(310, 145);
+            ctx.lineTo(540, 145);
+            ctx.stroke();
+
+            // Cavo inferiore (Catodo)
+            ctx.strokeStyle = colSotto;
+            ctx.beginPath();
+            ctx.moveTo(310, 175);
+            ctx.lineTo(540, 175);
+            ctx.stroke();
+
+            // 3. Elettroni che scorrono nei cavi
+            if (acceso) {
+                offsetElettroni = (offsetElettroni + vento * 0.04) % 25;
+                ctx.fillStyle = '#ffff00';
+                for (let x = 320 + offsetElettroni; x < 535; x += 25) {
+                    ctx.beginPath();
+                    ctx.arc(x, 145, 3.5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                for (let x = 535 - offsetElettroni; x > 320; x -= 25) {
+                    ctx.beginPath();
+                    ctx.arc(x, 175, 3.5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // 4. Motore DC
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillRect(210, 125, 100, 70);
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(210, 125, 100, 70);
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 13px Arial';
+            ctx.fillText('MOTORE DC', 222, 165);
+
+            // Albero motore
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fillRect(175, 155, 35, 10);
+
+            // 5. Elica rotante
+            angoloElica += vento * 0.004;
+            ctx.save();
+            ctx.translate(175, 160);
+            let scalaPala = Math.cos(angoloElica);
+            ctx.fillStyle = '#00ffcc';
+            ctx.fillRect(-6, -75 * Math.abs(scalaPala) - 10, 12, 150 * Math.abs(scalaPala) + 20);
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(0, 0, 10, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            // 6. Diodo LED
+            // Gambette
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(540, 145); ctx.lineTo(565, 145); // Anodo (+) lungo
+            ctx.moveTo(540, 175); ctx.lineTo(565, 175); // Catodo (-)
+            ctx.stroke();
+
+            // Alone luminoso se acceso
+            if (acceso) {
+                let intensita = (vento - 25) / 75;
+                let grad = ctx.createRadialGradient(590, 160, 5, 590, 160, 65 * intensita);
+                grad.addColorStop(0, 'rgba(0, 255, 204, 0.9)');
+                grad.addColorStop(1, 'rgba(0, 255, 204, 0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(590, 160, 65 * intensita, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Corpo del LED
+            ctx.fillStyle = acceso ? '#00ffcc' : '#1e293b';
+            ctx.strokeStyle = '#00ffcc';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(590, 160, 22, -Math.PI/2, Math.PI/2);
+            ctx.lineTo(565, 182);
+            ctx.lineTo(565, 138);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Etichette
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '12px Arial';
+            ctx.fillText('Elica', 162, 260);
+            ctx.fillText('Generatore', 230, 220);
+            ctx.fillText('LED (+ sopra / - sotto)', 530, 210);
+
+            requestAnimationFrame(disegna);
+        }
+
+        disegna();
+    </script>
+</body>
+</html>
